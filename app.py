@@ -12,6 +12,7 @@ PAGES = {
         st.Page("views/accueil.py", title="Accueil", icon=":material/home:", default=True),
         st.Page("views/portefeuille.py", title="Mon portefeuille", icon=":material/account_balance_wallet:"),
         st.Page("views/objectifs.py", title="Objectifs et note du jour", icon=":material/flag:"),
+        st.Page("views/journal.py", title="Journal de l'analyste", icon=":material/fact_check:"),
     ],
     "Apprendre": [
         st.Page("views/premiers_pas.py", title="Premiers pas en bourse", icon=":material/rocket_launch:"),
@@ -39,7 +40,7 @@ signed_out = auth.enabled() and user is None
 auth.set_owner(user.id if user else auth.LOCAL_OWNER)
 ADMIN = [st.Page("views/administration.py", title="Administration", icon=":material/admin_panel_settings:")]
 menu = {**PAGES, "Compte": PAGES["Compte"] + (ADMIN if user and user.is_admin else [])}
-nav = st.navigation(LOGIN if signed_out else menu)
+nav = st.navigation(LOGIN if signed_out else menu, expanded=True)
 if not signed_out:
     ui.sidebar()
     ui.account_box()

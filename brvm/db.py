@@ -108,11 +108,16 @@ TABLES: dict[str, Table] = {
                          ("id",)),
     "financials": Table(_cols("ticker text, period text, metric text, current real, previous real, method text, "
                               "confidence text, url text"), ("ticker", "period", "metric")),
+    "recommendations": Table(
+        _cols("id id, owner text, portfolio_id int, date text, mode text, action text, ticker text, quantity real, "
+              "ref_price real, horizon int, rationale text, sources text, author text, status text, created created"),
+        ("id",)),
 }  # fmt: skip
 INDEXES = (
     "CREATE INDEX IF NOT EXISTS idx_news_fp ON news(fingerprint)",
     "CREATE INDEX IF NOT EXISTS idx_goals_owner_week ON goals(owner, week)",
     "CREATE INDEX IF NOT EXISTS idx_notes_owner_date ON daily_notes(owner, date)",
+    "CREATE INDEX IF NOT EXISTS idx_recos_owner_date ON recommendations(owner, date)",
 )
 # évolutions de schéma des bases déjà créées (idempotentes) : portefeuilles rangés par propriétaire
 MIGRATIONS = {

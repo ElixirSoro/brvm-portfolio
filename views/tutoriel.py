@@ -207,6 +207,13 @@ FAQ = (
         "que la note.",
     ),
     (
+        "Comment discuter avec l'analyste et vérifier ses conseils ?",
+        "Dans claude.ai, ouvre le projet « Investissement » et demande par exemple : « Analyse mon portefeuille avec le "
+        "dernier bulletin et propose un plan d'ordres ». Claude lit ta base, cite ses sources et compte les frais. Chaque "
+        "ordre proposé, là ou dans la note du jour, s'inscrit dans le Journal de l'analyste : tu y indiques si tu l'as "
+        "passé, et le journal calcule à l'échéance ce qu'il a vraiment rapporté, frais et dividendes compris.",
+    ),
+    (
         "Faut-il une clé API Claude ?",
         "Pas pour la note du jour : elle passe par ton compte Claude et le connecteur de ta base. La clé API reste utile "
         "pour l'analyse fine des articles dans la page Veille et pour lire les rapports scannés avec plus de fiabilité.",
