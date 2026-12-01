@@ -12,6 +12,7 @@ Contrat
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -22,6 +23,7 @@ from . import auth, config
 
 TIMEOUT_S = 15
 AUTH_ID = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
+SECRET_ENV = "SUPABASE_SECRET_KEY"  # lue à chaque appel : facultative, ajoutée dans les Secrets Streamlit
 SCOPES = {
     "openid": "confirmer ton identité",
     "email": "connaître ton adresse e-mail",
@@ -46,11 +48,16 @@ def check_id(authorization_id: str) -> str:
     return authorization_id
 
 
+def _secret() -> str:
+    """Clé secrète du projet (Secrets Streamlit), ou chaîne vide si elle n'est pas configurée."""
+    return os.getenv(SECRET_ENV, "").strip()
+
+
 def _call(
     method: str, path: str, token: str | None = None, body: dict[str, Any] | None = None, secret: bool = False
 ) -> dict[str, Any]:
     """Appel à l'API Supabase Auth ; AuthError lisible si le service refuse ou ne répond pas."""
-    key = config.SUPABASE_SECRET_KEY if secret else config.SUPABASE_PUBLISHABLE_KEY
+    key = _secret() if secret else config.SUPABASE_PUBLISHABLE_KEY
     headers = {"apikey": key, "Content-Type": "application/json"}
     if token or secret:
         headers["Authorization"] = f"Bearer {token or key}"
@@ -85,7 +92,7 @@ def password_session(email: str, password: str) -> str:
 
 def server_available() -> bool:
     """Vrai si la clé secrète du projet est configurée (session ouverte pour une personne déjà connectée)."""
-    return bool(config.SUPABASE_SECRET_KEY)
+    return bool(_secret())
 
 
 def server_session(user: auth.User) -> str:
