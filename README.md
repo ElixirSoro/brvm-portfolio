@@ -127,6 +127,22 @@ une base PostgreSQL Supabase (projet `brvm-portfolio`, us-east-1).
 - **Après chaque mise à jour du code** (fusion dans `main`) : share.streamlit.io › ⋮ › **Reboot**. Le rechargement
   à chaud est désactivé (`.streamlit/config.toml`) : il mélangeait anciennes et nouvelles versions des modules.
 
+## Connecteur Claude « Mr investor » (MCP)
+
+Chaque utilisateur peut brancher Mr investor sur **son propre compte Claude** : page **Connecter Claude** de l'application.
+
+- Serveur : fonction Supabase `supabase/functions/mr-investor-mcp` (TypeScript, Deno), adresse
+  `https://qgacshdterhwnyhylazq.supabase.co/functions/v1/mr-investor-mcp`. Outils limités : portefeuilles, opérations,
+  cours, bulletin officiel, agenda, rapports, veille, objectifs, notes, journal ; écritures dans le journal, la note du jour
+  et les opérations de l'utilisateur connecté. Consignes d'analyste intégrées (instructions du serveur, invite « analyse »).
+- Connexion : serveur OAuth 2.1 de Supabase Auth (inscription dynamique des clients), écran d'autorisation = page
+  `autoriser` de l'application (`brvm/consent.py`). Personne déjà connectée avec Google : nécessite le secret
+  `SUPABASE_SECRET_KEY` dans les Secrets Streamlit ; sinon e-mail et mot de passe.
+- Sécurité : règles RLS par utilisateur (`supabase/migrations/20261201170000_rls_par_utilisateur.sql`) ; l'application et
+  les bots se connectent directement à PostgreSQL et n'en dépendent pas.
+- Tests : `deno test -A supabase/functions/mr-investor-mcp/calculs_test.ts` ; déploiement par le connecteur Supabase ou
+  `supabase functions deploy mr-investor-mcp --no-verify-jwt`.
+
 ## Automatisation (GitHub Actions)
 
 Trois tâches tournent sur GitHub, gratuitement (dépôt public), sans dépendre du Mac :

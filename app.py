@@ -28,9 +28,16 @@ PAGES = {
         st.Page("views/veille.py", title="Veille", icon=":material/radar:"),
         st.Page("views/documents.py", title="Documents officiels", icon=":material/description:"),
     ],
-    "Compte": [st.Page("views/reglages.py", title="Réglages", icon=":material/settings:")],
+    "Compte": [
+        st.Page("views/reglages.py", title="Réglages", icon=":material/settings:"),
+        st.Page("views/autoriser.py", title="Connecter Claude", icon=":material/link:", url_path="autoriser"),
+    ],
 }
-LOGIN = [st.Page("views/connexion.py", title="Connexion", icon=":material/login:", default=True)]
+LOGIN = [
+    st.Page("views/connexion.py", title="Connexion", icon=":material/login:", default=True),
+    # page d'autorisation demandée par Claude (OAuth) : accessible avant connexion, elle demande elle-même le compte
+    st.Page("views/autoriser.py", title="Connecter Claude", icon=":material/link:", url_path="autoriser"),
+]
 
 ui.brand()
 ui._init_db()
