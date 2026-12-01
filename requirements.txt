@@ -2,19 +2,19 @@
 # Dependabot propose les mises à jour chaque mois ; la CI les teste avant fusion.
 # Un changement de ce fichier redémarre entièrement l'app en ligne (modules rechargés).
 streamlit==1.67.0
-Authlib==1.9.5  # connexion Google (st.login)
+Authlib==1.9.10  # connexion Google (st.login)
 pandas==3.1.1
-numpy==2.5.4
+numpy==2.5.5
 scipy==1.18.1
-plotly==7.1.0
+plotly==7.2.0
 requests==2.34.2
 beautifulsoup4==4.15.0
 feedparser==6.0.14
-anthropic==2.6.0
+anthropic==2.14.0
 python-dotenv==1.2.4
 openpyxl==3.1.5
-pdfplumber==0.11.10
+pdfplumber==0.11.11
 yfinance==1.8.0
-reportlab==5.1.0
-psycopg[binary]==3.3.8
+reportlab==5.1.2
+psycopg[binary]==3.3.9
 psycopg-pool==3.3.3
