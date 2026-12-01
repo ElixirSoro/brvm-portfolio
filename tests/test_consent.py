@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from brvm import auth, config, consent
+from brvm import auth, consent
 
 AID = "8f1c2d3e-4b5a-6978-a1b2-c3d4e5f60718"
 
@@ -77,10 +77,10 @@ def test_refusals_become_readable_errors(calls):
 def test_server_session_needs_secret_key_and_uses_magic_link(calls, monkeypatch):
     answers, seen = calls
     user = auth.User("u1", "ami@example.com")
-    monkeypatch.setattr(config, "SUPABASE_SECRET_KEY", "")
+    monkeypatch.delenv(consent.SECRET_ENV, raising=False)
     with pytest.raises(auth.AuthError, match="mot de passe"):
         consent.server_session(user)
-    monkeypatch.setattr(config, "SUPABASE_SECRET_KEY", "sb_secret_test")
+    monkeypatch.setenv(consent.SECRET_ENV, "sb_secret_test")
     answers["admin/generate_link"] = FakeResponse(200, {"properties": {"hashed_token": "h4sh"}})
     answers["verify"] = FakeResponse(200, {"access_token": "jeton-serveur"})
     assert consent.server_session(user) == "jeton-serveur"

@@ -27,8 +27,6 @@ ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-haiku-5-5")
 # La clé « publishable » est faite pour être publique ; les tables restent fermées à l'API publique (RLS).
 SUPABASE_URL = os.getenv("SUPABASE_URL", "https://qgacshdterhwnyhylazq.supabase.co").rstrip("/")
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_CWAG_-M47-QAgMJKaOrx2g_2SH23C5e")
-# Clé secrète (facultative, Secrets Streamlit) : page « Autoriser Claude » pour une personne déjà connectée (Google)
-SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY", "")
 # Administrateurs : seuls autorisés à modifier les données communes (historique, BOC, veille, IA)
 ADMIN_EMAILS = frozenset(e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "elixirsoro1@gmail.com").split(",") if e.strip())
 
