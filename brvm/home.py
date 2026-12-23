@@ -32,6 +32,7 @@ ICONS = {
     "rocket": '<path d="M5 15c-1.5 1.5-2 5-2 5s3.5-.5 5-2"/><path d="M9 15l-1-1c1-5 4-9 11-10 0 7-5 10-10 11z"/>'
     '<circle cx="14.5" cy="9.5" r="1.5"/>',
     "star": '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9 6.6 19.8l1.1-6.1L3.2 9.4l6.1-.8z"/>',
+    "check": '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     "clock": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 }
 
@@ -129,6 +130,30 @@ def gauge(share: float) -> str:
     """Jauge horizontale ambre ; la part est bornée entre 0 et 1."""
     width = min(max(share, 0.0), 1.0) * 100
     return f'<div class="elx-gauge"><div style="width:{width:.1f}%"></div></div>'
+
+
+START_STEPS = (
+    ("Comprendre", "Joue le premier niveau du parcours : 5 minutes, sans argent réel."),
+    ("Choisir ton cap", "Simule un plan, puis enregistre le montant et l'année que tu vises."),
+    ("Composer ton portefeuille", "Six questions sur ton rapport au risque, puis une répartition adaptée."),
+)
+
+
+def start_steps(done: Sequence[bool]) -> tuple[list[str], int]:
+    """Cartes HTML des étapes de départ et indice de l'étape en cours (la première non faite ; -1 si tout est fait)."""
+    if len(done) != len(START_STEPS):
+        raise ValueError(f"{len(START_STEPS)} états attendus (reçu {len(done)})")
+    current = next((i for i, d in enumerate(done) if not d), -1)
+    cards = []
+    for i, (title, text) in enumerate(START_STEPS):
+        state = "Fait" if done[i] else "À faire maintenant" if i == current else "Ensuite"
+        css = "elx-step done" if done[i] else "elx-step now" if i == current else "elx-step"
+        mark = icon("check", 18, GOOD) if done[i] else str(i + 1)
+        cards.append(
+            f'<div class="{css}"><div class="elx-stepno">{mark}</div><div><small>{state}</small>'
+            f"<b>{esc(title)}</b><span>{esc(text)}</span></div></div>"
+        )
+    return cards, current
 
 
 def movers(rows: Sequence[tuple[str, str, str, float, str]]) -> str:

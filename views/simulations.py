@@ -2,11 +2,13 @@
 
 # DÉROGATION règle 4 : page Streamlit exécutée de haut en bas à chaque interaction ;
 # la logique est dans le paquet brvm, la page ne fait qu'afficher.
+from datetime import date
+
 import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
 
-from brvm import market, optimizer, portfolio, simulation, ui
+from brvm import auth, db, home, market, optimizer, portfolio, simulation, ui
 
 ui.setup(
     "Simuler mon plan",
@@ -166,6 +168,13 @@ c.markdown(
     f"Pire baisse en cours de route (médiane) : <span class='elx-num'>{ui.pct(res['median_max_drawdown'], 0)}</span>",
     unsafe_allow_html=True,
 )
+
+if goal > 0 and st.button(f"Faire de {ui.mfcfa(goal)} dans {years} ans mon objectif", icon=":material/flag:"):
+    try:
+        auth.set_user_setting(home.GOAL_SETTING, {"amount": float(goal), "year": date.today().year + years})
+        st.success("Objectif enregistré : ta progression s'affiche sur l'accueil.", icon=":material/check_circle:")
+    except db.SAVE_ERRORS as e:
+        st.error(f"Objectif non enregistré : {db.redact(str(e))}")
 
 ui.section("Combien verser ?", "Le versement mensuel nécessaire")
 conf = st.select_slider(

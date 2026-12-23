@@ -79,7 +79,10 @@ def store_boc(session_date: date, equities: pd.DataFrame, market: dict[str, Any]
     ]
     rows = [(day, t, *[None if pd.isna(r[c]) else r[c] for c in cols]) for t, r in equities.iterrows()]
     db.executemany(f"INSERT OR REPLACE INTO boc_quotes VALUES ({','.join('?' * (len(cols) + 2))})", rows)
-    traded = equities[~equities["suspended"].astype(bool)]
+    # avant un fractionnement, le bulletin donne l'ancien cours (10 fois plus haut pour Sonatel) alors que `prices`
+    # est tenu en actions actuelles : le bulletin est gardé tel quel, mais n'écrase pas le cours converti
+    splits = db.df("SELECT ticker FROM corporate_actions WHERE date > ?", (day,))["ticker"]
+    traded = equities[~equities["suspended"].astype(bool) & ~equities.index.isin(splits)]
     db.executemany(
         "INSERT OR REPLACE INTO prices VALUES (?,?,?,?,?,?,?)",
         [(t, day, r["open"], None, None, r["close"], r["volume"]) for t, r in traded.iterrows()],

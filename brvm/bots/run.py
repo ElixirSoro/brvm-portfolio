@@ -7,8 +7,9 @@
                                           cours toutes les 5 min en séance, actualités toutes les heures,
                                           BOC du jour après la séance, rapports des sociétés une fois par jour
 
-Contrat : la boucle est bornée par la durée (--hours) ; chaque cycle capture ses propres erreurs attendues
-(réseau, base, lecture de document) et les journalise sans arrêter les autres cycles.
+Contrat : la boucle est bornée par la durée (--hours) ; une erreur dans un cycle est journalisée et n'arrête jamais
+les autres. Erreur attendue (réseau, base, lecture de document) : le passage reste réussi si un autre cycle aboutit.
+Défaut de programme (DEFECTS) : les autres cycles vont au bout, puis le passage est déclaré en échec pour être vu.
 """
 
 from __future__ import annotations
@@ -39,6 +40,11 @@ EXPECTED_ERRORS: tuple[type[BaseException], ...] = (
     boc.BocParseError,
     financials.ExtractionError,
 )
+
+# signes d'un défaut du code ou d'un format de données changé par une source, et non d'une panne passagère
+DEFECTS: tuple[type[BaseException], ...] = (AttributeError, TypeError, LookupError, ArithmeticError, AssertionError)
+OK, FAILED, DEFECT = "réussi", "en échec", "défaut"
+BOC_PER_RUN = 10  # rattrapage : brvm.org publie parfois plusieurs bulletins d'un coup, avec des jours de retard
 
 log = logging.getLogger("brvm.bots")
 
@@ -71,8 +77,8 @@ def factors_cycle() -> None:
 
 
 def boc_cycle() -> None:
-    """Cycle des Bulletins officiels de la cote : importe les deux derniers absents de la base."""
-    r = documents.import_latest_bocs(2)
+    """Cycle des Bulletins officiels de la cote : importe les derniers absents de la base (BOC_PER_RUN au plus)."""
+    r = documents.import_latest_bocs(BOC_PER_RUN)
     log.info("BOC : %s importé(s)", len(r["imported"]))
     for e in r["errors"]:
         log.warning(e)
@@ -84,14 +90,30 @@ def reports_cycle() -> None:
     log.info("Rapports des sociétés : %s nouveaux (%s erreurs)", r["new"], len(r["errors"]))
 
 
-def run_safely(name: str, cycle: Callable[[], None]) -> bool:
-    """Exécute un cycle ; une erreur attendue est journalisée et n'arrête pas les bots."""
+def run_safely(name: str, cycle: Callable[[], None]) -> str:
+    """Exécute un cycle sans jamais arrêter les suivants ; renvoie OK, FAILED (erreur attendue) ou DEFECT."""
     try:
         cycle()
-        return True
+        return OK
     except EXPECTED_ERRORS as e:
         log.error("%s en échec : %s", name, e)
-        return False
+        return FAILED
+    except DEFECTS:
+        log.exception("%s : défaut à corriger", name)
+        return DEFECT
+
+
+def run_once(cycles: list[tuple[str, Callable[[], None]]]) -> None:
+    """Un passage de tous les cycles ; SystemExit si aucun n'aboutit ou si l'un révèle un défaut."""
+    if not cycles:
+        raise ValueError("aucun cycle à exécuter")
+    results = {name: run_safely(name, cycle) for name, cycle in cycles}
+    log.info("%s cycles sur %s réussis", list(results.values()).count(OK), len(results))
+    defects = [name for name, r in results.items() if r == DEFECT]
+    if defects:
+        raise SystemExit(f"défaut à corriger : {', '.join(defects)}")  # visible comme un échec dans GitHub Actions
+    if OK not in results.values():
+        raise SystemExit("aucun cycle réussi")
 
 
 def due(now: float, last: float, period_s: float) -> bool:
@@ -141,15 +163,13 @@ def main() -> None:
     if args.loop:
         loop(args.hours, not args.no_quotes)
         return
-    cycles = [("Veille", news_cycle), ("Indicateurs", factors_cycle), ("BOC", boc_cycle)]
+    # les données officielles d'abord : cours, bulletin, puis veille et indicateurs
+    cycles = [("BOC", boc_cycle), ("Veille", news_cycle), ("Indicateurs", factors_cycle)]
     if not args.no_quotes:
         cycles.insert(0, ("Cours", quotes_cycle))
     if args.reports:
         cycles.append(("Rapports", reports_cycle))
-    ok = sum(run_safely(name, c) for name, c in cycles)
-    log.info("%s cycles sur %s réussis", ok, len(cycles))
-    if ok == 0:
-        raise SystemExit("aucun cycle réussi")  # visible comme un échec dans GitHub Actions
+    run_once(cycles)
 
 
 if __name__ == "__main__":

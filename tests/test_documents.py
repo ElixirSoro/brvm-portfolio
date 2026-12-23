@@ -293,3 +293,22 @@ def test_supabase_session_pooler_switches_to_transaction_mode(monkeypatch):
     assert db.database_url().endswith(".pooler.supabase.com:6543/postgres")
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:pw@localhost:5432/brvm")
     assert db.database_url() == "postgresql://u:pw@localhost:5432/brvm"
+
+
+def test_presplit_bulletin_keeps_converted_price(tmp_path):
+    """Un bulletin d'avant le fractionnement garde le cours officiel, sans écraser le cours converti."""
+    pages = boc.pdf_lines(make_pdf(tmp_path / "boc.pdf", BOC_PAGES))
+    equities = boc.parse_equities(pages)
+    other = next(t for t in equities.index if t != "SNTS" and not equities.loc[t, "suspended"])
+    quotes = pd.concat([equities.loc[[other]], equities.loc[[other]].rename(index={other: "SNTS"}).assign(close=26_120.0)])
+    day = date(2025, 12, 31)
+    saved = db.df("SELECT * FROM prices WHERE date = ?", (day.isoformat(),))
+    no_events = pd.DataFrame(columns=["date", "ticker", "kind", "title"])
+    documents.store_boc(day, quotes, boc.parse_market(pages[0]), no_events, "https://www.brvm.org/y.pdf")
+    now = db.df("SELECT ticker, close FROM prices WHERE date = ?", (day.isoformat(),)).set_index("ticker")["close"]
+    assert now["SNTS"] == saved.set_index("ticker")["close"]["SNTS"] and now[other] == equities.loc[other, "close"]
+    official = db.df("SELECT close FROM boc_quotes WHERE ticker = 'SNTS' AND date = ?", (day.isoformat(),))
+    assert official["close"].iloc[0] == 26_120.0
+    db.executemany("INSERT OR REPLACE INTO prices VALUES (?,?,?,?,?,?,?)", saved.itertuples(index=False, name=None))
+    db.execute("DELETE FROM boc_quotes WHERE date = ?", (day.isoformat(),))
+    db.execute("DELETE FROM boc_market WHERE date = ?", (day.isoformat(),))

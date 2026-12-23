@@ -15,6 +15,7 @@ from brvm.data import quotes as quotes_src
 MOVERS_EACH_SIDE = 3
 NEWS_SHOWN = 3
 MAX_TAGS = 4
+NOTE_FRESH_DAYS = 4  # au-delà (week-end compris), la note du jour est signalée comme ancienne
 NEWS_DAYS = 21
 INDEX_MONTHS = 0.5  # années de la courbe miniature de l'indice
 SUMMED = ("total", "net_invested", "gain", "dividends", "fees", "cash")
@@ -61,14 +62,7 @@ def wallet_summary(ports: pd.DataFrame) -> dict[str, float]:
 
 
 def show_wallet(ports: pd.DataFrame) -> float:
-    """Grande carte du portefeuille ; renvoie la valeur totale (0 sans portefeuille)."""
-    if ports.empty:
-        st.markdown(
-            home.hero("Mon portefeuille", "—", "Recopie tes opérations pour suivre tes gains, frais compris.", "", []),
-            unsafe_allow_html=True,
-        )
-        st.page_link("views/portefeuille.py", label="Créer mon portefeuille virtuel", icon=":material/add_circle:")
-        return 0.0
+    """Grande carte du portefeuille ; renvoie la valeur totale."""
     s = wallet_summary(ports)
     pids = tuple(int(i) for i in ports["id"])
     n_tx = sum(len(portfolio.transactions(i)) for i in pids)
@@ -101,7 +95,7 @@ def show_index(idx: dict[str, Any] | None, stocks: pd.DataFrame) -> None:
     ups, downs = int((stocks["change_day"] > 0).sum()), int((stocks["change_day"] < 0).sum())
     note = f"{ui.pct(idx['change_ytd'], 1, True)} depuis le 1er janvier · {ups} hausses, {downs} baisses"
     spark = home.sparkline(index_curve(), ui.AZUR, 44, area=False)
-    st.markdown(home.stat_card("trend", f"BRVM Composite · {idx['date']}", value, note, spark), unsafe_allow_html=True)
+    st.markdown(home.stat_card("trend", f"BRVM Composite · {idx['date']:%d/%m/%Y}", value, note, spark), unsafe_allow_html=True)
 
 
 def show_goal(total: float) -> None:
@@ -110,7 +104,7 @@ def show_goal(total: float) -> None:
     goal = home.clean_goal(auth.get_user_setting(home.GOAL_SETTING), year)
     if goal is None:
         note = "Fixe un montant et une année : tu verras ta progression ici."
-        st.markdown(home.stat_card("target", "Mon objectif", "—", note), unsafe_allow_html=True)
+        st.markdown(home.stat_card("target", "Mon objectif", "À fixer", note), unsafe_allow_html=True)
     else:
         amount, target_year = goal
         share = total / amount
@@ -227,16 +221,25 @@ def holdings(ports: pd.DataFrame) -> tuple[pd.DataFrame, float]:
     return merged, total
 
 
-def show_watch(ports: pd.DataFrame) -> None:
-    """Points à surveiller (poids, cours en retard, articles forts) et dividendes attendus sur 12 mois."""
+def show_alerts(found: list[alerts.Alert]) -> None:
+    """Points à surveiller, regroupés dans une seule carte."""
+    with st.container(border=True, key="vigilance"):
+        for a in found:
+            color = "orange" if a.level == alerts.WARNING else "blue"
+            st.markdown(f":{color}[{a.icon}] {a.text}".replace(" %", "\u00a0%"))
+
+
+def show_watch(pos: pd.DataFrame, total: float) -> None:
+    """Points à surveiller (poids, données en retard, articles forts) et dividendes attendus sur 12 mois."""
     today = date.today()
     last = db.df("SELECT MAX(date) AS d FROM prices")["d"].iloc[0]
-    found: list[alerts.Alert] = []
-    stale = alerts.stale_prices(date.fromisoformat(str(last)[:10]) if last else None, today)
-    if stale:
-        found.append(stale)
-    pos, total = holdings(ports) if not ports.empty else (pd.DataFrame(), 0.0)
-    held = set(pos["ticker"]) if not pos.empty else set()
+    last_boc = db.df("SELECT MAX(date) AS d FROM boc_market")["d"].iloc[0]
+    late = (
+        alerts.stale_prices(date.fromisoformat(str(last)[:10]) if last else None, today),
+        alerts.stale_bulletin(date.fromisoformat(str(last_boc)[:10]) if last_boc else None, today),
+    )
+    found = [a for a in late if a is not None]
+    held = set(pos["ticker"])
     found += alerts.concentration(pos, total)
     found += alerts.strong_news(signals.impacts(days=alerts.NEWS_DAYS + 1), held, today)
     shares = {str(t): float(q) for t, q in zip(pos["ticker"], pos["quantity"], strict=True)} if held else {}
@@ -248,8 +251,8 @@ def show_watch(ports: pd.DataFrame) -> None:
     with left:
         if not found:
             st.success("Rien de particulier à signaler aujourd'hui.", icon=":material/check_circle:")
-        for a in found:
-            (st.warning if a.level == alerts.WARNING else st.info)(a.text, icon=a.icon)
+        else:
+            show_alerts(found)
     with right:
         if coming.empty:
             st.caption("Aucun dividende attendu sur tes actions dans les 12 prochains mois, d'après le calendrier.")
@@ -267,31 +270,99 @@ def show_watch(ports: pd.DataFrame) -> None:
             )
 
 
-def show_coach() -> None:
-    """Objectifs de la semaine et dernière note de Claude, avec un lien vers la page dédiée."""
-    week = goals.list_week(goals.week_start(date.today()))
+def show_shortcuts(ports: pd.DataFrame) -> None:
+    """Quatre raccourcis vers les gestes les plus courants."""
+    with st.container(key="raccourcis"):
+        a1, a2, a3, a4 = st.columns(4)
+        if a1.button("Nouvelle opération", icon=":material/add_circle:", width="stretch"):
+            quick_operation(ports)
+        a2.page_link("views/optimiseur.py", label="Portefeuille idéal", icon=":material/target:", width="stretch")
+        a3.page_link("views/simulations.py", label="Simuler mon plan", icon=":material/insights:", width="stretch")
+        a4.page_link("views/marche.py", label="Explorer le marché", icon=":material/candlestick_chart:", width="stretch")
+
+
+def _add_goal(title: str) -> None:
+    """Rappel de bouton : ajoute un objectif d'action à la semaine en cours."""
+    try:
+        goals.add(goals.week_start(date.today()), "action", title)
+        st.session_state["goal_note"] = "Objectif ajouté à ta semaine."
+    except db.SAVE_ERRORS as e:
+        st.session_state["goal_note"] = f"Objectif non ajouté : {db.redact(str(e))}"
+
+
+def _goal_done(goal_id: int) -> None:
+    """Rappel de bouton : marque un objectif comme atteint."""
+    goals.set_status(goal_id, goals.DONE)
+
+
+def show_week(situation: goals.Situation) -> None:
+    """Objectifs de la semaine : à cocher sur place, et suggestions à ajouter en un clic."""
+    today = date.today()
+    monday = goals.week_start(today)
+    week = goals.list_week(monday)
     reached, kept = goals.progress(week)
+    if kept:
+        st.progress(reached / kept, f"{reached} sur {kept} atteints cette semaine")
+    for _, g in week[week["status"] != goals.DROPPED].iterrows():
+        text, tick = st.columns([6, 1.6], vertical_alignment="center")
+        if g["status"] == goals.DONE:
+            text.markdown(f":material/check_circle: ~~{alerts.plain(g['title'], goals.MAX_TITLE)}~~")
+            continue
+        text.markdown(f"**{alerts.plain(g['title'], goals.MAX_TITLE)}**")
+        tick.button("Atteint", key=f"cap_ok{g['id']}", icon=":material/check:", on_click=_goal_done, args=(int(g["id"]),))
+    ideas = goals.suggestions(situation, week, goals.recent(monday), today) if kept < goals.MAX_SUGGESTIONS else []
+    if ideas:
+        st.caption("Suggestions d'après ton portefeuille :" if kept else "Rien de fixé cette semaine. Choisis un ou deux caps :")
+    for i, idea in enumerate(ideas):
+        text, plus = st.columns([6, 1.6], vertical_alignment="center")
+        text.markdown(f"{alerts.plain(idea.title, goals.MAX_TITLE)}  \n:gray[{alerts.plain(idea.reason, goals.MAX_TITLE)}]")
+        plus.button("Ajouter", key=f"cap_add{i}", icon=":material/add:", on_click=_add_goal, args=(idea.title,))
+    st.page_link("views/objectifs.py", label="Écrire mon propre objectif", icon=":material/edit:")
+
+
+def show_coach(situation: goals.Situation) -> None:
+    """Section « Cap » : objectifs de la semaine à gauche, dernière note de Claude à droite."""
+    ui.section("Cap", "Ma semaine")
+    message = st.session_state.pop("goal_note", None)
+    if message:
+        st.toast(message, icon=":material/flag:")
+    left, right = st.columns([1.35, 1])
+    with left, st.container(border=True, key="cap"):
+        show_week(situation)
     latest = goals.notes(1)
-    if not kept and latest.empty:
-        return
-    ui.section("Cap", "Mes objectifs et la note du jour")
-    left, right = st.columns([1, 2])
-    done = f"{reached} / {kept}" if kept else "—"
-    note = "objectifs atteints cette semaine" if kept else "Aucun objectif fixé cette semaine."
-    left.markdown(home.stat_card("target", "Objectifs de la semaine", done, note, home.gauge(reached / kept if kept else 0.0)),
-                  unsafe_allow_html=True)  # fmt: skip
-    with right, st.container(border=True):
+    with right, st.container(border=True, key="note"):
         if latest.empty:
-            st.caption("Pas encore de note : Claude l'écrit chaque matin du mardi au samedi.")
-        else:
-            st.markdown(f"**{latest.iloc[0]['headline']}**")
-            st.caption(f"Note du {date.fromisoformat(str(latest.iloc[0]['date'])[:10]):%d/%m/%Y}")
-        st.page_link("views/objectifs.py", label="Voir mes objectifs et la note complète", icon=":material/arrow_forward:")
+            st.markdown("**La note du jour**")
+            st.caption("Connecte ton compte Claude : il analyse ton portefeuille et peut écrire sa note ici.")
+            st.page_link("views/autoriser.py", label="Connecter Claude", icon=":material/link:")
+            return
+        written = date.fromisoformat(str(latest.iloc[0]["date"])[:10])
+        st.markdown(f"**{latest.iloc[0]['headline']}**")
+        old = (date.today() - written).days > NOTE_FRESH_DAYS
+        st.caption(f"Note du {written:%d/%m/%Y}" + (" · aucune note plus récente, à lire avec prudence" if old else ""))
+        st.page_link("views/objectifs.py", label="Lire la note complète", icon=":material/arrow_forward:")
 
 
-def show_quest() -> None:
+def show_start(progress: dict[str, int]) -> None:
+    """Point de départ d'un débutant : trois étapes, avec un seul bouton sur celle à faire maintenant."""
+    has_goal = home.clean_goal(auth.get_user_setting(home.GOAL_SETTING), datetime.now(UTC).year) is not None
+    cards, current = home.start_steps((bool(progress), has_goal, False))
+    links = (
+        ("views/premiers_pas.py", "Commencer le parcours"),
+        ("views/simulations.py", "Simuler mon plan"),
+        ("views/optimiseur.py", "Répondre aux 6 questions"),
+    )
+    ui.section("Départ", "Par où commencer")
+    with st.container(key="depart"):
+        for i, (col, card) in enumerate(zip(st.columns(len(cards)), cards, strict=True)):
+            col.markdown(card, unsafe_allow_html=True)
+            if i == current:
+                col.page_link(links[i][0], label=links[i][1], icon=":material/play_arrow:")
+    st.page_link("views/portefeuille.py", label="J'ai déjà des actions : recopier mon portefeuille", icon=":material/add_circle:")
+
+
+def show_quest(progress: dict[str, int]) -> None:
     """Bandeau du parcours « Premiers pas » tant qu'il reste un niveau à terminer."""
-    progress = ecole.clean_progress(auth.get_user_setting(ecole.PROGRESS_SETTING, {}))
     todo = [(i, lv) for i, lv in enumerate(ecole.LEVELS, 1) if lv.key not in progress]
     if not todo:
         return
@@ -324,20 +395,31 @@ saved = st.session_state.pop("op_saved", None)
 if saved:
     st.toast(f"{saved} enregistré dans ton portefeuille.", icon=":material/check_circle:")
 my_ports = portfolio.list_all()
-main_col, side_col = st.columns([1.7, 1])
-with main_col:
-    wallet_total = show_wallet(my_ports)
-with side_col:
-    show_index(index_row, stocks_now)
-    show_goal(wallet_total)
+quest = ecole.clean_progress(auth.get_user_setting(ecole.PROGRESS_SETTING, {}))
+beginner = my_ports.empty
+if beginner:
+    show_start(quest)
+    ui.section("Repères", "Le marché et ton cap")
+    left_card, right_card = st.columns(2)
+    with left_card:
+        show_index(index_row, stocks_now)
+    with right_card:
+        show_goal(0.0)
+else:
+    main_col, side_col = st.columns([1.7, 1])
+    with main_col:
+        wallet_total = show_wallet(my_ports)
+    with side_col:
+        show_index(index_row, stocks_now)
+        show_goal(wallet_total)
 
-with st.container(key="raccourcis"):
-    a1, a2, a3, a4 = st.columns(4)
-    if a1.button("Nouvelle opération", icon=":material/add_circle:", width="stretch"):
-        quick_operation(my_ports)
-    a2.page_link("views/optimiseur.py", label="Portefeuille idéal", icon=":material/target:", width="stretch")
-    a3.page_link("views/simulations.py", label="Simuler mon plan", icon=":material/insights:", width="stretch")
-    a4.page_link("views/marche.py", label="Explorer le marché", icon=":material/candlestick_chart:", width="stretch")
+if not beginner:
+    show_shortcuts(my_ports)
+    my_lines, my_total = holdings(my_ports)
+    values = {str(n): float(v) for n, v in zip(my_lines["name"], my_lines["value"], strict=True) if v == v}  # sans cours : écarté
+    cap = home.clean_goal(auth.get_user_setting(home.GOAL_SETTING), now.year)
+    show_coach(goals.Situation(values, max(my_total, 0.0), my_total - sum(values.values()), cap))
+    show_watch(my_lines, my_total)
 
 left_col, right_col = st.columns(2)
 with left_col:
@@ -356,9 +438,8 @@ with right_col:
     ui.section("Veille", "Ce que les bots ont repéré")
     show_news()
 
-show_watch(my_ports)
-show_coach()
-show_quest()
+if not beginner:
+    show_quest(quest)
 
 if len(my_ports) > 1:
     ui.section("Portefeuilles", "Le détail de tes portefeuilles")

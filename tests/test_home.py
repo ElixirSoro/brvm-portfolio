@@ -57,3 +57,11 @@ def test_goal_is_validated():
     assert home.clean_goal({"amount": 5_000_000, "year": 2036}, 2026) == (5_000_000.0, 2036)
     for bad in (None, {}, {"amount": -1, "year": 2036}, {"amount": 1e6, "year": 2020}, {"amount": True, "year": 2030}, "x"):
         assert home.clean_goal(bad, 2026) is None
+
+
+def test_start_steps_highlight_the_first_missing_one():
+    cards, current = home.start_steps((True, False, False))
+    assert current == 1 and "Fait" in cards[0] and "À faire maintenant" in cards[1] and "Ensuite" in cards[2]
+    assert home.start_steps((True, True, True))[1] == -1
+    with pytest.raises(ValueError):
+        home.start_steps((True,))

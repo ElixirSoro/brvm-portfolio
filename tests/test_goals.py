@@ -2,6 +2,7 @@
 
 from datetime import date
 
+import pandas as pd
 import pytest
 
 from brvm import auth, db, goals
@@ -81,3 +82,40 @@ def test_one_note_per_day_latest_first(owner):
         goals.save_note("16/11/2026", "Titre", "Texte")
     with pytest.raises(ValueError):
         goals.save_note("2026-11-18", "", "Texte")
+
+
+EMPTY = pd.DataFrame(columns=["title", "week", "status", "kind"])
+TODAY = date(2026, 11, 18)
+
+
+def _titles(s, current=EMPTY, past=EMPTY):
+    return [x.title for x in goals.suggestions(s, current, past, TODAY)]
+
+
+def test_suggestions_follow_the_portfolio():
+    s = goals.Situation({"Sonatel": 300_000.0, "SAPH": 100_000.0}, 500_000.0, 100_000.0, (5_000_000.0, 2036))
+    out = goals.suggestions(s, EMPTY, EMPTY, TODAY)
+    assert len(out) == goals.MAX_SUGGESTIONS
+    assert "Sonatel" in out[0].title and "60\u00a0%" in out[0].reason
+    assert out[1].title == "Faire mon versement du mois" and "37\u202f000 F" in out[1].reason  # 4,5 M F sur 122 mois
+    assert "liquidités" in out[2].title
+
+
+def test_suggestions_limits():
+    assert _titles(goals.Situation({}, 0.0, 0.0)) == []
+    assert _titles(goals.Situation({"SAPH": 10.0}, 100.0, 0.0)) == ["Lire le dernier rapport publié par SAPH"]
+    reached = goals.Situation({}, 100.0, 0.0, (50.0, 2030))
+    assert _titles(reached) == []  # cap déjà atteint
+    with pytest.raises(ValueError):
+        _titles(goals.Situation({}, -1.0, 0.0))
+
+
+def test_suggestions_carry_over_and_never_repeat(owner):
+    s = goals.Situation({"SAPH": 10.0}, 100.0, 50.0)
+    goals.add("2026-11-09", "action", "Lire les résultats de Sonatel")
+    done = goals.add("2026-11-09", "action", "Décider de l'emploi de mes liquidités")
+    goals.set_status(done, goals.DONE)
+    past = goals.recent(WEEK)
+    assert _titles(s, past=past) == ["Lire les résultats de Sonatel", "Lire le dernier rapport publié par SAPH"]
+    goals.set_status(goals.add(WEEK, "action", "Lire les résultats de Sonatel"), goals.DROPPED)
+    assert _titles(s, goals.list_week(WEEK), past) == ["Lire le dernier rapport publié par SAPH"]

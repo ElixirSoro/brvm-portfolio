@@ -1,5 +1,8 @@
+import pandas as pd
+import pytest
+
 from brvm import db
-from brvm.bots import analyst, collector, exposures, signals, sources
+from brvm.bots import analyst, collector, exposures, run, signals, sources
 
 
 def test_fingerprint_matches_syndicated_titles():
@@ -100,13 +103,49 @@ def test_run_refuses_local_base_when_postgres_required(monkeypatch):
     """Planifiés sur GitHub, les bots ne doivent jamais écrire dans une base SQLite jetable."""
     import sys
 
-    import pytest
-
-    from brvm import db
-    from brvm.bots import run
-
     if db.engine() == "postgres":
         pytest.skip("la base de test est PostgreSQL")
     monkeypatch.setattr(sys, "argv", ["run", "--require-postgres", "--no-quotes"])
     with pytest.raises(SystemExit, match="DATABASE_URL"):
         run.main()
+
+
+def _download(rows: int, nested: bool) -> pd.DataFrame:
+    """Réponse de yfinance simulée : `rows` séances, colonnes simples ou à deux niveaux (champ, symbole)."""
+    columns = pd.MultiIndex.from_tuples([("Close", "CC=F")]) if nested else ["Close"]
+    return pd.DataFrame([[5000.0 + i] for i in range(rows)], columns=columns, index=pd.bdate_range("2026-12-01", periods=rows))
+
+
+@pytest.mark.parametrize("nested", [True, False])
+@pytest.mark.parametrize("rows", [1, 3])
+def test_market_factors_accept_a_single_session(monkeypatch, rows, nested):
+    """Régression du 19/12/2026 : une seule séance renvoyée faisait planter les bots avant l'import des bulletins."""
+    import yfinance
+
+    monkeypatch.setattr(sources, "MARKET_FACTORS", {"test_cacao": "CC=F"})
+    monkeypatch.setattr(yfinance, "download", lambda *a, **k: _download(rows, nested))
+    assert collector.collect_market_factors("1mo") == {"ok": 1, "errors": []}
+    stored = db.df("SELECT * FROM factors WHERE code = 'test_cacao' ORDER BY date")
+    assert len(stored) == rows and stored["value"].iloc[0] == 5000.0 and stored["date"].iloc[0] == "2026-12-01"
+    db.execute("DELETE FROM factors WHERE code = 'test_cacao'")
+
+
+def test_a_defect_never_stops_the_next_cycles_but_is_reported():
+    """Un défaut dans un cycle : les suivants tournent, puis le passage est déclaré en échec."""
+    ran = []
+
+    def broken() -> None:
+        raise AttributeError("format inattendu")
+
+    def offline() -> None:
+        raise OSError("réseau")
+
+    with pytest.raises(SystemExit, match="Indicateurs"):
+        run.run_once([("Indicateurs", broken), ("BOC", lambda: ran.append("BOC"))])
+    assert ran == ["BOC"]
+    run.run_once([("Veille", offline), ("BOC", lambda: ran.append("BOC"))])  # panne passagère : pas d'échec
+    assert ran == ["BOC", "BOC"]
+    with pytest.raises(SystemExit, match="aucun cycle"):
+        run.run_once([("Veille", offline)])
+    with pytest.raises(ValueError):
+        run.run_once([])
