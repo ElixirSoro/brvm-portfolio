@@ -43,11 +43,16 @@ def close_panel(years: float | None = None, adjusted: bool = True, tickers: list
     return panel
 
 
+SPLIT_JUMP = 3  # rapport de cours au-delà duquel une séance est jugée dans l'ancienne unité
+SPLIT_WINDOW = 5  # séances voisines qui donnent le cours habituel
+
+
 def adjust_splits(panel: pd.DataFrame) -> pd.DataFrame:
     """Divise les cours antérieurs à un fractionnement par son ratio.
 
     Sika peut déjà fournir un historique ajusté : on ne corrige que si le saut de cours
-    autour de la date d'effet le confirme (cours avant > 3 x cours après).
+    autour de la date d'effet le confirme (cours avant > 3 x cours après). Un cours isolé resté dans l'ancienne
+    unité (bulletin officiel d'avant le fractionnement) est converti lui aussi.
     """
     out = panel.copy()
     for _, ca in _split_factors().iterrows():
@@ -58,8 +63,12 @@ def adjust_splits(panel: pd.DataFrame) -> pd.DataFrame:
         before, after = s[s.index < d], s[s.index >= d]
         if before.empty or after.empty:
             continue
-        if before.iloc[-1] > 3 * after.iloc[0]:
+        if before.iloc[-1] > SPLIT_JUMP * after.iloc[0]:
             out.loc[out.index < d, t] = out.loc[out.index < d, t] / ratio
+        s = out[t].dropna()
+        usual = s.rolling(SPLIT_WINDOW, center=True, min_periods=3).median()
+        stray = s.index[(s.index < d) & (s > SPLIT_JUMP * usual).to_numpy()]
+        out.loc[stray, t] = out.loc[stray, t] / ratio
     return out
 
 

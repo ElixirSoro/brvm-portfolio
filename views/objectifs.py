@@ -93,8 +93,8 @@ def show_note(note: pd.Series) -> None:
 ui.setup(
     "Objectifs",
     "Objectifs et note du jour",
-    "Fixe tes objectifs de la semaine. Chaque matin (du mardi au samedi), Claude lit la veille, l'actualité et ton portefeuille, "
-    "puis écrit ici ce qui a changé et les ajustements à étudier pour t'en rapprocher.",
+    "Fixe tes objectifs de la semaine. Quand Claude rédige une note, il lit la veille, l'actualité, ton portefeuille et ces "
+    "objectifs, puis écrit ici ce qui a changé et les ajustements à étudier pour t'en rapprocher.",
 )
 
 today = goals.week_start(date.today())
@@ -102,9 +102,7 @@ mondays = [(date.fromisoformat(today) + timedelta(weeks=k)).isoformat() for k in
 ui.section("Semaine", "Mes objectifs")
 added = st.session_state.pop("goal_added", None)
 if added:
-    st.success(f"Objectif ajouté : « {added} ». Claude en tiendra compte dans la note de demain matin.", icon=":material/check:")
-st.caption("Claude lit tes objectifs chaque matin du mardi au samedi vers 6 h 45 : un objectif ajouté aujourd'hui "
-           "apparaît dans la note de demain.")  # fmt: skip
+    st.success(f"Objectif ajouté : « {added} ». Claude en tiendra compte dans sa prochaine note.", icon=":material/check:")
 picked = st.selectbox("Semaine", mondays, index=WEEKS_AHEAD, format_func=week_label, label_visibility="collapsed") or today
 mine = goals.list_week(picked)
 reached, kept = goals.progress(mine)
@@ -128,12 +126,12 @@ ui.section("Analyse", "La note du jour")
 history = goals.notes(30)
 if history.empty:
     st.info(
-        "Pas encore de note. Elle est rédigée chaque matin du mardi au samedi par Claude (tâche planifiée de ton compte Claude), "
-        "à partir de la veille, de l'actualité, de ton portefeuille et de tes objectifs.",
+        "Pas encore de note. Claude peut la rédiger à partir de la veille, de l'actualité, de ton portefeuille et de tes "
+        "objectifs : relie d'abord ton compte dans **Connecter Claude**, puis demande-lui la note du jour.",
         icon=":material/edit_note:",
     )
 else:
-    with st.container(border=True):
+    with st.container(border=True, key="note"):
         show_note(history.iloc[0])
     st.caption(
         "Analyse d'aide à la décision, pas un conseil en investissement : vérifie, puis décide toi-même. "

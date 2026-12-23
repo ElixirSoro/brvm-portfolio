@@ -32,7 +32,7 @@ def _pct(share: float) -> str:
     return f"{share * 100:.0f} %"
 
 
-def _plain(text: object, limit: int = 110) -> str:
+def plain(text: object, limit: int = 110) -> str:
     """Texte venu d'un site tiers, sans caractères de mise en forme Markdown, tronqué."""
     return str(text).translate(MARKDOWN_CHARS).strip()[:limit]
 
@@ -74,6 +74,14 @@ def stale_prices(last: date | None, today: date) -> Alert | None:
     )
 
 
+def stale_bulletin(last: date | None, today: date) -> Alert | None:
+    """Information si le dernier bulletin officiel en base date de plus de 2 jours ouvrés."""
+    if last is None or int(np.busday_count(last, today)) <= STALE_BUSINESS_DAYS:
+        return None
+    text = f"Le dernier bulletin officiel lu date du {last:%d/%m/%Y} : PER, rendements et agenda peuvent être en retard."
+    return Alert(INFO, ":material/description:", text)
+
+
 def strong_news(impacts: pd.DataFrame, held: set[str], today: date) -> list[Alert]:
     """Articles récents notés −2 ou +2 sur une action détenue (au plus un par action, le plus récent)."""
     if impacts.empty or not held:
@@ -85,7 +93,7 @@ def strong_news(impacts: pd.DataFrame, held: set[str], today: date) -> list[Aler
     for ticker, g in d.sort_values("published", ascending=False).groupby("ticker", sort=False):
         row = g.iloc[0]
         sense = "favorable" if row["score"] > 0 else "défavorable"
-        out.append(Alert(INFO, ":material/newspaper:", f"{ticker} : article jugé {sense} — « {_plain(row['title'])} »."))
+        out.append(Alert(INFO, ":material/newspaper:", f"{ticker} : article jugé {sense} — « {plain(row['title'])} »."))
     return out
 
 

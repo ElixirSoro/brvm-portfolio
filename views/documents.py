@@ -27,7 +27,7 @@ tab_boc, tab_fin, tab_events = st.tabs(["Bulletins de la cote", "États financie
 
 # ---------------------------------------------------------------- BOC
 with tab_boc:
-    c1, c2 = st.columns([1, 3])
+    c1, c2 = st.columns([1, 3], vertical_alignment="bottom")
     n = c1.number_input("Nombre de BOC à importer", 1, documents.MAX_BOC_BATCH, 5) if not ui.locked() else 0
     if not ui.locked() and c2.button("Importer les derniers BOC", icon=":material/download:"):
         bar = st.progress(0.0, "Lecture des BOC…")

@@ -12,6 +12,7 @@ from collections.abc import Callable
 from datetime import datetime, UTC
 
 import feedparser
+import pandas as pd
 import requests
 from bs4 import BeautifulSoup
 
@@ -135,6 +136,17 @@ def collect(workers: int = 6, progress: Progress | None = None) -> dict[str, Any
     return {"feeds": len(feeds), "new": new, "errors": errors}
 
 
+def _close_series(h: pd.DataFrame) -> pd.Series:
+    """Clôtures d'un téléchargement yfinance, y compris quand il ne contient qu'une seule séance.
+
+    yfinance range « Close » en colonne simple ou en sous-tableau (une colonne par symbole). `squeeze()` est à
+    proscrire : avec une seule ligne, il renvoie un nombre au lieu d'une série.
+    """
+    close = h["Close"]
+    series = close.iloc[:, 0] if isinstance(close, pd.DataFrame) else close
+    return series.dropna()
+
+
 def collect_market_factors(period: str = "5y") -> dict[str, Any]:
     """Indicateurs chiffrés quotidiens via yfinance (facultatif)."""
     if period not in FACTOR_PERIODS:
@@ -149,10 +161,10 @@ def collect_market_factors(period: str = "5y") -> dict[str, Any]:
             h = yf.download(yt, period=period, interval="1d", progress=False, auto_adjust=False)
             if h is None or h.empty:
                 raise ValueError("aucune donnée")
-            close = h["Close"].squeeze()
+            close = _close_series(h)
             db.executemany(
                 "INSERT OR REPLACE INTO factors VALUES (?,?,?)",
-                [(code, d.date().isoformat(), float(v)) for d, v in close.dropna().items()],
+                [(code, d.isoformat(), float(v)) for d, v in zip(pd.DatetimeIndex(close.index).date, close, strict=True)],
             )
             ok += 1
         except (ValueError, KeyError, OSError, RuntimeError) as e:  # yfinance : erreurs réseau et de format

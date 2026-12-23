@@ -299,3 +299,14 @@ def test_inflation_gives_values_in_todays_francs():
     assert no_infl["final_median_real"] == pytest.approx(no_infl["final_median"])
     with pytest.raises(ValueError):
         simulation.simulate(replace(plan, inflation=0.9), model, n_paths=10)
+
+
+def test_stray_presplit_price_is_converted():
+    """Régression : bulletin du 31/12/2025 (Sonatel à 26 120 F) au milieu d'un historique déjà converti."""
+    days = pd.bdate_range("2025-12-22", "2026-10-30")
+    panel = pd.DataFrame({"SNTS": 2500.0, "ORAC": 15_000.0}, index=days)
+    panel.loc["2025-12-31", "SNTS"] = 26_120.0
+    out = market.adjust_splits(panel)
+    assert out.loc["2025-12-31", "SNTS"] == pytest.approx(2612.0)
+    assert (out["SNTS"].drop(pd.Timestamp("2025-12-31")) == 2500.0).all() and (out["ORAC"] == 15_000.0).all()
+    assert panel.loc["2025-12-31", "SNTS"] == 26_120.0  # l'entrée n'est pas modifiée

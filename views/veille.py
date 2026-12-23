@@ -101,7 +101,7 @@ else:
 ui.section("Fil", "Les articles et leur impact")
 imp = signals.impacts(days)
 news = db.df("SELECT * FROM news WHERE published >= ? ORDER BY published DESC", (signals.cutoff_iso(days),))
-f1, f2, f3, f4 = st.columns(4)
+f1, f2, f3, f4 = st.columns(4, vertical_alignment="bottom")
 scope = f1.multiselect("Portée", sorted([s for s in news["scope"].dropna().unique() if s]), placeholder="Toutes")
 cat = f2.multiselect("Catégorie", ["endogène", "exogène"], placeholder="Toutes")
 tick = f3.multiselect("Action", list(secs.index), format_func=lambda t: f"{t} · {secs['name'].get(t, t)}", placeholder="Toutes")

@@ -1,5 +1,6 @@
 """Pages : chacune s'exécute de bout en bout depuis app.py sans exception ; en ligne, la connexion est exigée."""
 
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -85,3 +86,29 @@ def test_login_page_offers_google_when_configured(google: bool) -> None:
     assert not at.exception, [e.value for e in at.exception]
     labels = [b.label for b in at.button]
     assert ("Se connecter avec Google" in labels) is google
+
+
+@pytest.mark.skipif(not LOCAL, reason="en ligne, les pages exigent un compte")
+def test_home_guides_a_beginner_then_offers_weekly_goals() -> None:
+    """Sans portefeuille : trois étapes de départ ; avec : suggestions ajoutées puis cochées depuis l'accueil."""
+    from brvm import auth, goals, portfolio
+
+    auth.set_owner(auth.LOCAL_OWNER)
+    before = portfolio.list_all()
+    for pid in before["id"]:
+        portfolio.delete(int(pid))
+    at = _app()
+    assert not at.exception and any("À faire maintenant" in m.value for m in at.markdown)
+    pid = portfolio.create("Essai accueil")
+    portfolio.add(pid, portfolio.Operation("2026-06-01", "DEPOT", amount=500_000))
+    at.run()
+    assert not at.exception and not any("À faire maintenant" in m.value for m in at.markdown)
+    next(b for b in at.button if b.label == "Ajouter").click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    week = goals.week_start(date.today())
+    assert list(goals.list_week(week)["title"]) == ["Décider de l'emploi de mes liquidités"]
+    next(b for b in at.button if b.label == "Atteint").click().run()
+    assert not at.exception and goals.progress(goals.list_week(week)) == (1, 1)
+    for gid in goals.list_week(week)["id"]:
+        goals.remove(int(gid))
+    portfolio.delete(pid)

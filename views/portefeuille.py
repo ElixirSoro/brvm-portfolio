@@ -21,7 +21,7 @@ ui.setup(
 )
 
 ports = portfolio.list_all()
-c1, c2 = st.columns([2, 1])
+c1, c2 = st.columns([2, 1], vertical_alignment="bottom")
 with c2.popover("Nouveau portefeuille", icon=":material/add:", width="stretch"):
     new_name = st.text_input("Nom", "Mon portefeuille réel")
     new_note = st.text_input("Note (SGI, numéro de compte…)", "")

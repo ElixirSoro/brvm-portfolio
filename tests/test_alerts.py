@@ -71,3 +71,9 @@ def test_news_title_cannot_inject_markdown():
     )  # fmt: skip
     text = alerts.strong_news(imp, {"SNTS"}, TODAY)[0].text
     assert "[" not in text and "](" not in text and "**" not in text
+
+
+def test_stale_bulletin():
+    assert alerts.stale_bulletin(date(2026, 11, 13), TODAY) is None and alerts.stale_bulletin(None, TODAY) is None
+    late = alerts.stale_bulletin(date(2026, 11, 12), TODAY)
+    assert late is not None and late.level == alerts.INFO and "12/11/2026" in late.text

@@ -96,7 +96,8 @@ CSS = f"""
 html, body, [class*="css"], .stMarkdown p, .stMarkdown li {{ font-family: '{SANS}', sans-serif; }}
 h1, h2, h3, h4 {{ font-family: '{DISP}', sans-serif !important; letter-spacing: -.02em; color: {PAPER}; }}
 h1 {{ font-weight: 800 !important; }}
-.elx-label {{ font-family: '{MONO}', monospace; font-size: 11px; letter-spacing: .16em; text-transform: uppercase;
+p.elx-label, .stMarkdown p.elx-label {{ font-family: '{MONO}', monospace; font-size: 12px; letter-spacing: .16em;
+             text-transform: uppercase;
              color: {ACCENT}; margin: 0 0 -6px 0; }}
 .elx-card {{ background: {SURFACE}; border: 1px solid {LINE}; border-radius: 16px; padding: 18px 20px; height: 100%; }}
 .elx-card.hl {{ border-color: {ACCENT}; }}
@@ -121,7 +122,7 @@ h1 {{ font-weight: 800 !important; }}
 .elx-card {{ transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }}
 .elx-card:hover {{ transform: translateY(-2px); border-color: #35506e; box-shadow: 0 10px 28px rgba(0,0,0,.28); }}
 .elx-hello {{ display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap;
-             margin-bottom: 6px; }}
+             margin-bottom: 8px; }}
 .elx-hello h1 {{ font-size: clamp(28px, 2.4vw + 14px, 40px); margin: 0; padding: 4px 0 0; }}
 .elx-hello .elx-label {{ margin: 0; }}
 .elx-pill {{ display: inline-flex; align-items: center; gap: 9px; border: 1px solid {LINE}; background: {SURFACE_ALT};
@@ -139,7 +140,7 @@ h1 {{ font-weight: 800 !important; }}
 .elx-chipbox {{ background: {SURFACE_ALT}; border: 1px solid {LINE}; border-radius: 12px; padding: 8px 12px; font-size: 12px;
                color: {MUTED}; }}
 .elx-chipbox b {{ display: block; font-family: '{MONO}', monospace; font-size: 14px; color: {PAPER}; margin-top: 2px; }}
-.elx-stat {{ height: auto; margin-bottom: 14px; }}
+.elx-stat {{ height: auto; }}
 .elx-val {{ font-family: '{MONO}', monospace; font-weight: 700; font-size: 28px; color: {PAPER}; margin-top: 4px; }}
 .elx-val small {{ font-size: 15px; margin-left: 8px; }}
 .elx-note {{ font-size: 12px; color: {MUTED}; margin-top: 8px; }}
@@ -179,17 +180,70 @@ h1 {{ font-weight: 800 !important; }}
 @media (max-width: 640px) {{ .st-key-objectifs [data-testid="stHorizontalBlock"] {{ flex-wrap: wrap; }}
     .st-key-objectifs [data-testid="stColumn"]:first-child {{ flex: 1 1 100%; min-width: 100%; }}
     .st-key-objectifs [data-testid="stColumn"]:not(:first-child) {{ flex: 1 1 0; min-width: 0; width: auto; }} }}
+.elx-step {{ display: flex; gap: 14px; align-items: flex-start; background: {SURFACE}; border: 1px solid {LINE};
+    border-radius: 16px; padding: 16px; min-height: 176px; }}
+.elx-step.now {{ border-color: {ACCENT}; background: linear-gradient(140deg, rgba(240,180,41,.14), {SURFACE} 70%); }}
+.elx-step b {{ display: block; font-family: '{DISP}', sans-serif; font-size: 18px; color: {PAPER}; line-height: 1.25; }}
+.elx-step small {{ font-size: 12px; color: {MUTED}; }}
+.elx-step.now small {{ color: {ACCENT}; }}
+.elx-step span {{ display: block; font-size: 14px; color: {BODY}; margin-top: 4px; }}
+.elx-stepno {{ flex: 0 0 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    border: 1px solid {LINE}; font-family: '{MONO}', monospace; font-weight: 700; color: {PAPER}; }}
+.elx-step.now .elx-stepno {{ background: {ACCENT}; border-color: {ACCENT}; color: {INK}; }}
+@media (max-width: 1000px) {{ .elx-step {{ min-height: 0; }} }}
 .elx-quest {{ display: flex; align-items: center; gap: 16px; }}
 .elx-quest svg {{ flex: 0 0 auto; }}
 .st-key-parcours [data-testid="stColumn"]:last-child {{ flex: 0 0 auto; width: auto; min-width: 150px; }}
-.st-key-parcours [data-testid="stPageLink"] a {{ background: {ACCENT}; border-radius: 999px; padding: 9px 18px;
+.st-key-parcours [data-testid="stPageLink"] a,
+.st-key-depart [data-testid="stPageLink"] a {{ background: {ACCENT}; border-radius: 999px; padding: 9px 18px;
     justify-content: center; width: 100%; transition: transform .15s ease, box-shadow .15s ease; }}
-.st-key-parcours [data-testid="stPageLink"] a:hover {{ transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0,0,0,.3); }}
-.st-key-parcours [data-testid="stPageLink"] a p {{ color: {INK}; font-weight: 600; white-space: nowrap; overflow: visible; }}
-.st-key-parcours [data-testid="stPageLink"] a span[data-testid="stIconMaterial"] {{ color: {INK}; }}
+.st-key-parcours [data-testid="stPageLink"] a:hover,
+.st-key-depart [data-testid="stPageLink"] a:hover {{ transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0,0,0,.3); }}
+.st-key-parcours [data-testid="stPageLink"] a p,
+.st-key-depart [data-testid="stPageLink"] a p {{ color: {INK}; font-weight: 600; white-space: nowrap; overflow: visible; }}
+.st-key-parcours [data-testid="stPageLink"] a span[data-testid="stIconMaterial"],
+.st-key-depart [data-testid="stPageLink"] a span[data-testid="stIconMaterial"] {{ color: {INK}; }}
 .elx-quest b {{ font-family: '{DISP}', sans-serif; font-size: 19px; color: {PAPER}; display: block; }}
 .elx-quest span {{ font-size: 14px; color: {BODY}; }}
-@media (max-width: 640px) {{ .elx-card {{ margin-bottom: 10px; padding: 14px 16px; }} }}
+/* Mise en page : 8 px dans un groupe, 16 entre objets, 48 entre sections ; l'espace appartient au conteneur */
+[data-testid="stMainBlockContainer"] {{ padding-top: 72px; padding-bottom: 72px; }}
+[data-testid="stMarkdownContainer"]:has(> .elx-card, > .elx-metrics, > .elx-step, > .elx-quest, > .elx-hello) {{
+    margin-bottom: 0; }}
+.st-key-cap, .st-key-note, .st-key-vigilance {{ background: {SURFACE}; border-color: {LINE}; border-radius: 16px; }}
+.st-key-cap [data-testid="stHorizontalBlock"] {{ flex-wrap: nowrap; }}
+.st-key-cap [data-testid="stColumn"]:first-child {{ flex: 1 1 0; min-width: 0; }}
+.st-key-cap [data-testid="stColumn"]:last-child {{ flex: 0 0 auto; width: auto; min-width: 0; }}
+.st-key-cap .stButton > button {{ white-space: nowrap; }}
+.st-key-cap .stButton > button p {{ overflow: visible; text-overflow: clip; }}
+/* Streamlit décale les liens de 4 px vers le haut : remis sur la même ligne que les boutons */
+.st-key-raccourcis [data-testid="stElementContainer"], .st-key-raccourcis [data-testid="stPageLink"] a {{ margin: 0; }}
+.st-key-raccourcis .stButton > button, .st-key-raccourcis [data-testid="stPageLink"] a {{ height: 64px; padding: 8px 16px; }}
+.st-key-raccourcis .stButton > button p, .st-key-raccourcis [data-testid="stPageLink"] a p {{ line-height: 1.4; }}
+.st-key-cap [data-testid="stProgress"] [role="progressbar"] > div {{ background-color: {LINE}; }}
+[data-testid="stPageLink"] a {{ min-height: 32px; }}
+.elx-metrics {{ display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 16px; }}
+[data-testid="stBaseButton-primary"] p, [data-testid="stBaseButton-primaryFormSubmit"] p,
+[data-testid="stBaseButton-primary"] span, [data-testid="stBaseButton-primaryFormSubmit"] span {{ color: {INK}; }}
+/* Tablette, menu ouvert : la zone utile fait environ 500 px, les blocs de l'accueil s'empilent */
+@media (max-width: 1000px) {{
+    .elx-metrics {{ grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }}
+    .elx-metrics .elx-card:last-child:nth-child(odd) {{ grid-column: 1 / -1; }}
+    .st-key-raccourcis [data-testid="stHorizontalBlock"] {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px; }}
+    .st-key-raccourcis [data-testid="stColumn"] {{ width: auto; min-width: 0; }}
+    [data-testid="stHorizontalBlock"]:has(.elx-hero, .elx-list, .elx-step, .st-key-cap, .st-key-vigilance) {{ flex-wrap: wrap; }}
+    [data-testid="stHorizontalBlock"]:has(.elx-hero, .elx-list, .elx-step, .st-key-cap, .st-key-vigilance)
+        > [data-testid="stColumn"] {{ flex: 1 1 100%; }}
+}}
+@media (pointer: coarse) {{
+    [data-testid="stPageLink"] a, .stButton > button, .stFormSubmitButton > button, [data-testid="stPopover"] button {{
+        min-height: 44px; }} }}
+@media (max-width: 640px) {{
+    .elx-card {{ padding: 16px; }}
+    [data-testid="stHeading"] h1 {{ font-size: 32px; line-height: 1.15; }}
+    .elx-chips {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }}
+    .elx-track {{ display: none; }}
+}}
 {MOTION}
 </style>
 """
@@ -297,14 +351,14 @@ def pct(x: float, dec: int = 1, signed: bool = False) -> str:
 
 
 def metric_cards(items: list[tuple[str, str, bool]]) -> None:
-    """items : (valeur, libellé, mise en avant)."""
-    cols = st.columns(len(items))
-    for col, (value, sub, hl) in zip(cols, items, strict=True):
-        col.markdown(
-            f'<div class="elx-card{" hl" if hl else ""}"><div class="elx-metric">{value}</div>'
-            f'<div class="elx-sub">{sub}</div></div>',
-            unsafe_allow_html=True,
-        )
+    """Rangée de cartes de même hauteur (2 par ligne sur mobile). items : (valeur, libellé, mise en avant)."""
+    if not items:
+        raise ValueError("au moins une carte attendue")
+    cards = "".join(
+        f'<div class="elx-card{" hl" if hl else ""}"><div class="elx-metric">{value}</div><div class="elx-sub">{sub}</div></div>'
+        for value, sub, hl in items
+    )
+    st.markdown(f'<div class="elx-metrics" style="--n:{len(items)}">{cards}</div>', unsafe_allow_html=True)
 
 
 def colored(x: float, text: str | None = None) -> str:
